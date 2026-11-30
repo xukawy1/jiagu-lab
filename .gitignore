@@ -1,0 +1,17 @@
+# 模型接口配置带 API Key，不进版本库
+data/llm_config.json
+
+# 依赖与缓存
+__pycache__/
+*.pyc
+
+# 抓取下来的原始数据体积大，按需重新拉取
+data/raw/
+
+# 打包产物（exe 由 tools/build_exe.py 重建，发布在 GitHub Release）
+dist/
+build/
+*.spec
+
+# WorkBuddy 会话工作记录镜像，不属于程序源码
+.workbuddy/

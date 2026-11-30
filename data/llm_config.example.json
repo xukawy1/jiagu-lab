@@ -1,0 +1,6 @@
+{
+  "base_url": "https://api.deepseek.com/v1",
+  "api_key": "sk-REPLACE_ME",
+  "model": "deepseek-chat",
+  "temperature": 0.2
+}

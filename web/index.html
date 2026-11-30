@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>甲骨字形分析台 · Jiagu Lab</title>
+<link rel="icon" href="/favicon.png" type="image/png">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="seal">甲</div>
+    <div>
+      <h1>甲骨字形分析台</h1>
+      <p>以字形构造、写法与历时演变，为未释读甲骨文字提供候选线索</p>
+    </div>
+  </div>
+  <nav class="tabs">
+    <button class="tab active" data-tab="search">字库检索</button>
+    <button class="tab" data-tab="match">以形求字</button>
+    <button class="tab" data-tab="decipher">释读推演</button>
+    <button class="tab" data-tab="api">模型接口</button>
+    <button class="tab" data-tab="sources">数据来源</button>
+  </nav>
+</header>
+
+<div id="stats" class="stats"></div>
+
+<main>
+  <section id="tab-search" class="view active">
+    <aside class="panel filters">
+      <h2>检索条件</h2>
+      <label>关键字 <span class="hint">现代字 / 拼音 / 编号 / 备注</span></label>
+      <input id="q" type="search" placeholder="例如：日、yu、0042">
+      <label>释读状态</label>
+      <select id="status">
+        <option value="all">全部</option>
+        <option value="identified">已释读</option>
+        <option value="unidentified">未识别</option>
+        <option value="undeciphered">未释读样本</option>
+      </select>
+      <label>最少封闭笔画 <span id="v-min-strokes" class="val">0</span></label>
+      <input id="min-strokes" type="range" min="0" max="8" value="0">
+      <label>最少独立部件 <span id="v-min-components" class="val">1</span></label>
+      <input id="min-components" type="range" min="1" max="6" value="1">
+      <label>左右对称度上限 <span id="v-max-symmetry" class="val">1.0</span></label>
+      <input id="max-symmetry" type="range" min="0" max="10" value="10">
+      <label class="check"><input id="only-note" type="checkbox"> 仅看有来源说明的字形</label>
+      <button id="reset" class="ghost">重置条件</button>
+      <div class="notice">检索结果来自本地已加载的真实数据集。字形相似度为辅助线索，不是释读结论。</div>
+    </aside>
+
+    <div class="content">
+      <div class="list-head">
+        <h2>字形列表 <span id="result-count" class="muted"></span></h2>
+        <select id="limit"><option>40</option><option selected>80</option><option>160</option></select>
+      </div>
+      <div id="grid" class="grid"></div>
+    </div>
+
+    <aside id="detail" class="panel detail">
+      <div class="detail-empty">选择一个字形查看结构分析、来源说明与相似字形。</div>
+    </aside>
+  </section>
+
+  <section id="tab-match" class="view">
+    <div class="panel match-intro">
+      <h2>以形求字 · 候选字形比对</h2>
+      <p>上传一张甲骨文字图像，程序会二值化、归一化后，按轮廓重合度与结构特征在本地已释读字库中排序候选。这是<b>线索生成</b>，不是自动破译。</p>
+      <div class="match-layout">
+        <div>
+          <label class="upload">
+            <input id="file" type="file" accept="image/*">
+            <span>选择图片（PNG / JPG）</span>
+          </label>
+          <label class="hint">或直接点选已加载的未释读样本（按字形挑）</label>
+          <div id="sample-picker" class="glyph-picker"></div>
+          <div id="sample-picked" class="picker-note">未选择样本</div>
+          <canvas id="canvas" width="240" height="240"></canvas>
+          <div class="canvas-note">画布显示 40×40 归一化后的二值字形</div>
+        </div>
+        <div>
+          <button id="run-match" class="primary">开始比对</button>
+          <div id="match-results" class="candidates"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="tab-decipher" class="view">
+    <aside class="panel dpanel">
+      <h2>证据输入</h2>
+      <div class="seg">
+        <button class="segbtn active" data-mode="image">未释读图像</button>
+        <button class="segbtn" data-mode="sentence">辞例填空</button>
+      </div>
+
+      <div id="mode-image">
+        <label>未释读样本 <span class="hint">来自 HUST-OBC 抽样，按字形点选</span></label>
+        <div id="decipher-sample" class="glyph-picker"></div>
+        <div id="decipher-picked" class="picker-note">未选择样本</div>
+        <label>卜辞上下文 <span class="hint">可留空；有上下文时辞例层才参与</span></label>
+        <div class="ctx-row">
+          <input id="ctx-left" type="text" maxlength="1" placeholder="左邻字">
+          <input id="ctx-right" type="text" maxlength="1" placeholder="右邻字">
+        </div>
+        <button id="run-decipher" class="primary">多证据推演</button>
+      </div>
+
+      <div id="mode-sentence" hidden>
+        <label>含未识字/残缺字的辞例 <span class="hint">OBIMD</span></label>
+        <select id="sentence-select"><option value="">— 选择辞例 —</option></select>
+        <div id="sentence-preview" class="sentence-preview">选择一条辞例，程序会把空缺字作为待推演目标。</div>
+        <label>空缺位置</label>
+        <select id="sentence-pos"></select>
+        <button id="run-sentence" class="primary">按辞例推演</button>
+      </div>
+
+      <div class="notice">
+        四层证据：<b>字形</b>（轮廓/结构）、<b>辞例</b>（同版与全库搭配）、
+        <b>金文</b>（构意与历时）、<b>文献</b>（尚书/左传/诗经/尔雅用字）。
+        输出是候选排序与证据缺口，不是释读结论。
+      </div>
+      <div id="decipher-status" class="muted" style="margin-top:12px"></div>
+    </aside>
+
+    <div class="content">
+      <div id="decipher-empty" class="panel">
+        <h2>释读推演</h2>
+        <p class="muted" style="line-height:1.9">
+          选择一张未释读图像，或从 21,941 条 OBIMD 辞例中挑一条含空缺字的句子。
+          程序会把候选字在五个维度上的得分画成曲线，并列出辞例原文、金文构意、
+          文献用例与反证。
+        </p>
+        <div class="cog-grid">
+          <div><b>字形感知</b><span>轮廓重合、部件数、对称与封闭结构</span></div>
+          <div><b>辞例约束</b><span>左邻/右邻/三词搭配与同槽位类比</span></div>
+          <div><b>历时印证</b><span>甲骨—金文构意链与 EVOBC 字形存量</span></div>
+          <div><b>文献训诂</b><span>传世文献用字、搭配与本义解释</span></div>
+        </div>
+      </div>
+
+      <div id="decipher-result" hidden>
+        <div class="panel result-head">
+          <div id="target-box" class="target-box"></div>
+          <div id="confidence-box" class="confidence-box"></div>
+        </div>
+
+        <div class="panel">
+          <h2>推演过程 <span class="muted">这一步在问什么、答成了什么</span></h2>
+          <div id="trace" class="trace"></div>
+        </div>
+
+        <div class="panel" id="frag-panel" hidden>
+          <h2>骨片原图 <span id="frag-meta" class="muted"></span></h2>
+          <div id="frag-view"></div>
+        </div>
+
+        <div class="panel">
+          <h2>推演结果 <span class="muted">按证据支持度排序，不是定论</span></h2>
+          <div class="curve-wrap">
+            <div id="curve"></div>
+            <div id="curve-legend" class="curve-legend"></div>
+          </div>
+          <div id="decipher-cands"></div>
+        </div>
+
+        <div class="panel">
+          <h2>证据与反证 <span class="muted">以第一名候选为例</span></h2>
+          <div id="evidence"></div>
+        </div>
+
+        <div class="panel">
+          <h2>大模型评审 <span id="llm-status" class="muted"></span></h2>
+          <p class="muted" style="line-height:1.8;margin-top:0">
+            模型只审查已检索到的证据，不覆盖量化分数，也不被允许宣称“已破译”。
+            未配置接口时显示本地规则摘要。支持 27 家厂商的接口，选中即用。
+          </p>
+          <div class="llm-bar">
+            <button id="run-llm" class="ghost" style="width:auto;padding:8px 16px">让模型审查这组证据</button>
+            <button id="llm-goto-cfg" class="ghost" style="width:auto;padding:8px 16px">模型接口设置 →</button>
+          </div>
+
+          <div id="llm-output" class="llm-output"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="tab-api" class="view">
+    <div class="panel api-intro">
+      <h2>模型接口</h2>
+      <p class="muted" style="line-height:1.9">
+        选一家服务商、填上 key 就能用。程序按四种协议调用（OpenAI 兼容 / Anthropic
+        Messages / Google Gemini / Azure），共 27 家，全部只用标准库实现，不依赖任何 SDK。
+        Key 只留在本机 <code>data/llm_config.json</code>，不会上传；也可以只设环境变量而不落盘。
+      </p>
+      <p class="muted" style="line-height:1.9">
+        评审只做一件事：拿已检索到的证据做反方审查，指出哪一层弱、还缺什么。
+        它不能改分数，也不被允许宣称“已破译”。
+      </p>
+    </div>
+
+    <div class="panel">
+      <h2>接口配置 <span id="llm-api-status" class="muted"></span></h2>
+      <div id="llm-cfg" class="llm-cfg">
+        <div class="cfg-grid">
+          <label>服务商
+            <select id="llm-provider"></select>
+          </label>
+          <label>模型
+            <input id="llm-model" list="llm-model-list" placeholder="模型名" autocomplete="off">
+            <datalist id="llm-model-list"></datalist>
+          </label>
+          <label class="wide">接口地址
+            <input id="llm-base" placeholder="https://..." autocomplete="off">
+          </label>
+          <label class="wide">API Key
+            <span class="key-line">
+              <input id="llm-key" type="password" placeholder="留空表示不修改已保存的 key" autocomplete="new-password">
+              <button id="llm-key-eye" class="ghost mini" type="button" title="显示/隐藏">显示</button>
+            </span>
+          </label>
+          <label>温度
+            <input id="llm-temp" type="number" min="0" max="2" step="0.1">
+          </label>
+          <label>超时（秒）
+            <input id="llm-timeout" type="number" min="10" max="300" step="10">
+          </label>
+        </div>
+        <div class="cfg-actions">
+          <button id="llm-save" class="mini">保存</button>
+          <button id="llm-test" class="ghost mini">测试连接</button>
+          <button id="llm-fetch" class="ghost mini">拉取模型列表</button>
+          <button id="llm-clear" class="ghost mini">清除 Key</button>
+        </div>
+        <div id="llm-cfg-msg" class="cfg-msg" hidden></div>
+        <div id="llm-cfg-note" class="cfg-note"></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>怎么用 <span class="muted">三条路，任选</span></h2>
+      <div class="cog-grid">
+        <div><b>界面里配</b><span>选服务商、粘 key、点保存，再点测试连接确认。配过几家会分别记住。</span></div>
+        <div><b>只放环境变量</b><span>设 DEEPSEEK_API_KEY / OPENAI_API_KEY 等，配置文件里留空即可，key 不落盘。</span></div>
+        <div><b>本地模型</b><span>装了 Ollama 或 LM Studio 后选“本地”，不填 key、不联网、不花钱。</span></div>
+        <div><b>手写配置</b><span>直接编辑 data/llm_config.json：provider / model / api_key / temperature。</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="tab-sources" class="view">
+    <div id="source-list" class="source-list"></div>
+    <div class="panel caveat">
+      <h2>方法与边界</h2>
+      <ul>
+        <li>已释读约 1,500 字、未释读约 3,000 字（见 AlphaOracle / Open-Oracle 的说明）。本程序只加载可合法获取的公开数据子集。</li>
+        <li>「六书」分类由笔画数、连通部件、对称性与方向熵做启发式推断，<b>不可作为释读依据</b>。</li>
+        <li>候选排序只比较字形，不包含卜辞辞例、语境、文献训诂证据。真正的释读需要「字形 + 辞例 + 文献」三重互证。</li>
+        <li>各数据集许可证不同：CC-BY 4.0、MIT、CC BY-NC-SA 4.0 等，商用或再发布前请核对原始仓库。</li>
+      </ul>
+    </div>
+  </section>
+</main>
+
+<div id="toast" class="toast"></div>
+<script src="/app.js"></script>
+</body>
+</html>
